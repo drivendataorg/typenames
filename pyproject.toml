@@ -80,6 +80,7 @@ exclude-newer = "7 days"
 [tool.ruff]
 line-length = 99
 src = ["src", "tests"]
+extend-exclude = ["*.md"]
 
 [tool.ruff.per-file-target-version]
 "tests/type_statement_fixtures.py" = "py312"
