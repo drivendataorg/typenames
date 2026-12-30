@@ -559,3 +559,22 @@ if sys.version_info >= (3, 12):
                 )
                 == "int | tests.type_statement_fixtures.NoneAlias"
             )
+
+
+def test_forward_ref_string_consistency():
+    """String forward refs in PEP 585 generics and bare strings render like typing.ForwardRef."""
+    assert typenames(list["MyClass"]) == "list[MyClass]"
+    assert typenames(list["MyClass"]) == typenames(typing.List["MyClass"])
+    assert typenames(list["int"]) == "list[int]"
+    assert typenames(list["typing.Any"]) == "list[Any]"
+    assert typenames(list["OuterClass.InnerClass"]) == "list[OuterClass.InnerClass]"
+    assert typenames(dict[str, "MyClass"]) == "dict[str, MyClass]"
+    assert (
+        typenames(collections.abc.Callable[["MyClass"], "MyEnum"]) == "Callable[[MyClass], MyEnum]"
+    )
+    assert typenames("MyClass") == "MyClass"
+    assert typenames("mymodule.MyClass", remove_modules=["mymodule"]) == "MyClass"
+    assert typenames(Annotated["MyClass", "some metadata"], include_extras=True) == (
+        "Annotated[MyClass, 'some metadata']"
+    )
+    assert typenames(typing.Literal["MyClass", "other"]) == "Literal['MyClass', 'other']"

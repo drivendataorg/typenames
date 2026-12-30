@@ -161,8 +161,10 @@ class TypeNode(BaseNode):
             type_name = "None"
         elif self.tp is typing.Any:
             type_name = "Any"
-        elif isinstance(self.tp, typing.ForwardRef):
-            forward_arg = self.tp.__forward_arg__
+        elif isinstance(self.tp, (typing.ForwardRef, str)):
+            forward_arg = (
+                self.tp.__forward_arg__ if isinstance(self.tp, typing.ForwardRef) else self.tp
+            )
             # Assume if there is dotted path, then it is a module path
             if "." in forward_arg:
                 module, dot, type_name = forward_arg.rpartition(".")
@@ -367,10 +369,24 @@ def parse_type_tree(
     origin = get_origin(tp)
     if origin:
         args = get_args(tp)
+        if origin is typing.Literal:
+            arg_nodes: List[BaseNode] = [LiteralNode(tp=a, config=config) for a in args]
+        elif origin is Annotated:
+            arg_nodes = [
+                parse_type_tree(args[0], config=config),
+                *[
+                    LiteralNode(tp=a, config=config)
+                    if isinstance(a, (int, bytes, str, Enum, bool)) or a is None
+                    else parse_type_tree(a, config=config)
+                    for a in args[1:]
+                ],
+            ]
+        else:
+            arg_nodes = [parse_type_tree(a, config=config) for a in args]
         node = GenericNode(
             tp=tp,
             origin=origin,
-            arg_nodes=[parse_type_tree(a, config=config) for a in args],
+            arg_nodes=arg_nodes,
             config=config,
         )
     elif isinstance(tp, list):
@@ -380,7 +396,7 @@ def parse_type_tree(
             arg_nodes=[parse_type_tree(a, config=config) for a in tp],
             config=config,
         )
-    elif isinstance(tp, (int, bytes, str, Enum, bool)) or tp is None:
+    elif isinstance(tp, (int, bytes, Enum, bool)) or tp is None:
         node = LiteralNode(tp=tp, config=config)
     else:
         node = TypeNode(tp=tp, config=config)
